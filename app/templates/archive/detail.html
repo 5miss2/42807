@@ -33,8 +33,20 @@
                         <div>{{ archive.fault_location or '-' }}</div>
                     </div>
                     <div class="col-md-4 mb-3">
-                        <small class="text-muted">总费用</small>
-                        <div>¥ {{ archive.total_cost or '0.00' }}</div>
+                        <small class="text-muted">优先级</small>
+                        <div>
+                            {% if archive.priority == '紧急' %}
+                            <span class="badge bg-danger">紧急</span>
+                            {% elif archive.priority == '高' %}
+                            <span class="badge bg-warning">高</span>
+                            {% elif archive.priority == '中' %}
+                            <span class="badge bg-primary">中</span>
+                            {% elif archive.priority == '低' %}
+                            <span class="badge bg-secondary">低</span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
                 
@@ -46,6 +58,31 @@
                     <div class="col-md-6 mb-3">
                         <small class="text-muted">维修人员</small>
                         <div>{{ archive.technician_name or '-' }}</div>
+                        {% if archive.technician_department %}
+                        <small class="text-muted">({{ archive.technician_department }})</small>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">耗材费用</small>
+                        <div>¥ {{ archive.material_cost or '0.00' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">人工费用</small>
+                        <div>¥ {{ archive.labor_cost or '0.00' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">总费用</small>
+                        <div class="fw-bold">¥ {{ archive.total_cost or '0.00' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">实际工时</small>
+                        <div>{{ archive.actual_time|string + ' 分钟' if archive.actual_time else '-' }}</div>
                     </div>
                 </div>
                 
@@ -55,17 +92,53 @@
                         <div>{{ archive.reported_at.strftime('%Y-%m-%d %H:%M') if archive.reported_at else '-' }}</div>
                     </div>
                     <div class="col-md-6 mb-3">
+                        <small class="text-muted">派单时间</small>
+                        <div>{{ archive.assigned_at.strftime('%Y-%m-%d %H:%M') if archive.assigned_at else '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">开始维修时间</small>
+                        <div>{{ archive.started_at.strftime('%Y-%m-%d %H:%M') if archive.started_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
                         <small class="text-muted">完成时间</small>
                         <div>{{ archive.completed_at.strftime('%Y-%m-%d %H:%M') if archive.completed_at else '-' }}</div>
                     </div>
                 </div>
                 
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">验收时间</small>
+                        <div>{{ archive.accepted_at.strftime('%Y-%m-%d %H:%M') if archive.accepted_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">关闭时间</small>
+                        <div>{{ archive.closed_at.strftime('%Y-%m-%d %H:%M') if archive.closed_at else '-' }}</div>
+                    </div>
+                </div>
+                
                 <hr>
+                
+                {% if archive.fault_analysis %}
+                <div class="mb-4">
+                    <small class="text-muted">故障分析</small>
+                    <div>{{ archive.fault_analysis }}</div>
+                </div>
+                {% endif %}
                 
                 {% if archive.solution %}
                 <div class="mb-4">
                     <small class="text-muted">解决方案</small>
                     <div>{{ archive.solution }}</div>
+                </div>
+                {% endif %}
+                
+                {% if archive.repair_process %}
+                <div class="mb-4">
+                    <small class="text-muted">维修过程</small>
+                    <div>{{ archive.repair_process }}</div>
                 </div>
                 {% endif %}
                 
@@ -113,13 +186,29 @@
             </div>
             <div class="card-body">
                 <div class="row mb-3">
+                    <div class="col-sm-5 text-muted">归档类型</div>
+                    <div class="col-sm-7">
+                        {% if archive.is_archived_automatically %}
+                        <span class="badge bg-info">自动归档</span>
+                        {% else %}
+                        <span class="badge bg-secondary">手动归档</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
                     <div class="col-sm-5 text-muted">归档时间</div>
                     <div class="col-sm-7">{{ archive.archived_at.strftime('%Y-%m-%d %H:%M') if archive.archived_at else '-' }}</div>
                 </div>
-                <div class="row">
+                <div class="row mb-3">
                     <div class="col-sm-5 text-muted">创建时间</div>
                     <div class="col-sm-7">{{ archive.created_at.strftime('%Y-%m-%d %H:%M') if archive.created_at else '-' }}</div>
                 </div>
+                {% if archive.reporter_phone %}
+                <div class="row">
+                    <div class="col-sm-5 text-muted">联系电话</div>
+                    <div class="col-sm-7">{{ archive.reporter_phone }}</div>
+                </div>
+                {% endif %}
             </div>
         </div>
         

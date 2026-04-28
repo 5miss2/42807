@@ -109,6 +109,12 @@ def detail(id):
     can_assign = current_user.can(Permission.ASSIGN_TICKET) or current_user.is_administrator()
     can_execute = (current_user.id == ticket.assigned_to_id) or current_user.is_administrator()
     can_evaluate = (current_user.id == ticket.reporter_id) and (ticket.status == TicketStatus.COMPLETED)
+    can_archive = (ticket.status in [TicketStatus.COMPLETED, TicketStatus.ACCEPTED, TicketStatus.CLOSED]) and \
+                  (can_assign or current_user.is_administrator())
+    
+    is_archived = is_ticket_archived(ticket.id)
+    
+    can_manual_archive = can_archive and not is_archived
     
     return render_template('ticket/detail.html',
                          ticket=ticket,
@@ -119,6 +125,8 @@ def detail(id):
                          can_assign=can_assign,
                          can_execute=can_execute,
                          can_evaluate=can_evaluate,
+                         can_manual_archive=can_manual_archive,
+                         is_archived=is_archived,
                          TicketStatus=TicketStatus)
 
 
@@ -323,6 +331,93 @@ def complete(id):
     return redirect(url_for('tickets.detail', id=id))
 
 
+def is_ticket_archived(ticket_id):
+    return Archive.query.filter_by(ticket_id=ticket_id).first() is not None
+
+
+def calculate_labor_cost(ticket):
+    if not ticket.actual_time:
+        repair_record = RepairRecord.query.filter_by(ticket_id=ticket.id, is_complete=True).order_by(RepairRecord.id.desc()).first()
+        if repair_record and repair_record.duration:
+            ticket.actual_time = repair_record.duration
+    
+    if ticket.actual_time and ticket.actual_time > 0:
+        hourly_rate = 50.0
+        return round(ticket.actual_time / 60.0 * hourly_rate, 2)
+    return 0.0
+
+
+def create_archive(ticket, evaluation=None, is_manual=False, archived_by=None):
+    if is_ticket_archived(ticket.id):
+        return None, '该工单已存在档案记录'
+    
+    materials = MaterialUsage.query.filter_by(ticket_id=ticket.id).all()
+    materials_list = []
+    material_cost = 0.0
+    
+    for m in materials:
+        mat = Material.query.get(m.material_id)
+        if mat:
+            materials_list.append(f'{mat.name} (规格:{mat.spec or "无"}) x {m.quantity}')
+            material_cost += m.total_price or (m.quantity * mat.unit_price)
+    
+    material_cost = round(material_cost, 2)
+    labor_cost = calculate_labor_cost(ticket)
+    total_cost = round(material_cost + labor_cost, 2)
+    
+    repair_record = RepairRecord.query.filter_by(ticket_id=ticket.id, is_complete=True).order_by(RepairRecord.id.desc()).first()
+    
+    assigned_user = User.query.get(ticket.assigned_to_id)
+    
+    if not evaluation:
+        evaluation = Evaluation.query.filter_by(ticket_id=ticket.id).order_by(Evaluation.id.desc()).first()
+    
+    archive = Archive(
+        ticket_id=ticket.id,
+        archive_no=f'A{ticket.ticket_no}',
+        title=ticket.title,
+        summary=ticket.description,
+        
+        fault_type=ticket.fault_type,
+        fault_location=ticket.fault_location,
+        fault_analysis=repair_record.fault_analysis if repair_record else None,
+        solution=repair_record.solution if repair_record else ticket.description,
+        repair_process=repair_record.repair_process if repair_record else None,
+        materials_used='; '.join(materials_list) if materials_list else None,
+        material_cost=material_cost,
+        labor_cost=labor_cost,
+        total_cost=total_cost,
+        
+        reporter_name=ticket.contact_name or (ticket.reporter.name if ticket.reporter else None),
+        reporter_phone=ticket.contact_phone,
+        technician_name=assigned_user.name if assigned_user else None,
+        technician_department=assigned_user.department if assigned_user else None,
+        
+        reported_at=ticket.reported_at,
+        assigned_at=ticket.assigned_at,
+        started_at=ticket.started_at,
+        completed_at=ticket.completed_at,
+        accepted_at=ticket.accepted_at,
+        closed_at=ticket.closed_at,
+        
+        estimated_time=ticket.estimated_time,
+        actual_time=ticket.actual_time,
+        
+        priority=ticket.priority,
+        
+        rating=evaluation.overall_rating if evaluation else None,
+        evaluation_comment=evaluation.comment if evaluation else None,
+        evaluation_suggestions=evaluation.suggestions if evaluation else None,
+        
+        is_archived_automatically=not is_manual,
+        archived_at=datetime.utcnow(),
+        archived_by_id=archived_by or (current_user.id if current_user.is_authenticated else None)
+    )
+    
+    db.session.add(archive)
+    return archive, None
+
+
 @tickets.route('/<int:id>/accept')
 @login_required
 def accept(id):
@@ -335,14 +430,31 @@ def accept(id):
     old_status = ticket.status
     ticket.status = TicketStatus.ACCEPTED
     ticket.accepted_at = datetime.utcnow()
+    
+    if not is_ticket_archived(ticket.id):
+        archive, error = create_archive(ticket, is_manual=False, archived_by=current_user.id)
+        if archive:
+            log_ticket(ticket.id, '验收通过并自动归档',
+                       from_status=old_status,
+                       to_status=TicketStatus.ACCEPTED,
+                       remark=f'{current_user.name} 验收通过，已自动生成档案 (档案号: {archive.archive_no})')
+        else:
+            log_ticket(ticket.id, '验收通过',
+                       from_status=old_status,
+                       to_status=TicketStatus.ACCEPTED,
+                       remark=f'{current_user.name} 验收通过，{error or "档案已存在"}')
+    else:
+        log_ticket(ticket.id, '验收通过',
+                   from_status=old_status,
+                   to_status=TicketStatus.ACCEPTED,
+                   remark=f'{current_user.name} 验收通过')
+    
     db.session.commit()
     
-    log_ticket(ticket.id, '验收通过',
-               from_status=old_status,
-               to_status=TicketStatus.ACCEPTED,
-               remark=f'{current_user.name} 验收通过')
-    
-    flash('验收通过。', 'success')
+    if not is_ticket_archived(ticket.id):
+        flash('验收通过，已自动生成维修档案。', 'success')
+    else:
+        flash('验收通过。', 'success')
     return redirect(url_for('tickets.detail', id=id))
 
 
@@ -379,56 +491,58 @@ def evaluate(id):
         ticket.status = TicketStatus.CLOSED
         ticket.closed_at = datetime.utcnow()
         
-        create_archive(ticket, evaluation)
+        archive_created = False
+        if not is_ticket_archived(ticket.id):
+            archive, error = create_archive(ticket, evaluation, is_manual=False, archived_by=current_user.id)
+            if archive:
+                archive_created = True
         
         db.session.commit()
         
-        log_ticket(ticket.id, '服务评价',
-                   from_status=old_status,
-                   to_status=TicketStatus.CLOSED,
-                   remark=f'{current_user.name} 完成评价并关闭工单')
+        if archive_created:
+            log_ticket(ticket.id, '服务评价并自动归档',
+                       from_status=old_status,
+                       to_status=TicketStatus.CLOSED,
+                       remark=f'{current_user.name} 完成评价，已自动生成档案并关闭工单')
+        else:
+            log_ticket(ticket.id, '服务评价',
+                       from_status=old_status,
+                       to_status=TicketStatus.CLOSED,
+                       remark=f'{current_user.name} 完成评价并关闭工单')
         
-        flash('评价已提交，工单已关闭。', 'success')
+        if archive_created:
+            flash('评价已提交，已自动生成维修档案，工单已关闭。', 'success')
+        else:
+            flash('评价已提交，工单已关闭。', 'success')
         return redirect(url_for('tickets.detail', id=id))
     
     return render_template('ticket/evaluate.html', form=form, ticket=ticket)
 
 
-def create_archive(ticket, evaluation):
-    from app.models import MaterialUsage
+@tickets.route('/<int:id>/archive', methods=['POST'])
+@login_required
+def manual_archive(id):
+    ticket = Ticket.query.get_or_404(id)
     
-    materials = MaterialUsage.query.filter_by(ticket_id=ticket.id).all()
-    materials_list = []
-    total_cost = 0.0
+    if ticket.status not in [TicketStatus.COMPLETED, TicketStatus.ACCEPTED, TicketStatus.CLOSED]:
+        flash('该工单状态不允许归档。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
     
-    for m in materials:
-        mat = Material.query.get(m.material_id)
-        if mat:
-            materials_list.append(f'{mat.name} x {m.quantity}')
-            total_cost += m.total_price or 0
+    if is_ticket_archived(ticket.id):
+        flash('该工单已存在档案记录。', 'warning')
+        return redirect(url_for('tickets.detail', id=id))
     
-    assigned_user = User.query.get(ticket.assigned_to_id)
+    archive, error = create_archive(ticket, is_manual=True, archived_by=current_user.id)
     
-    archive = Archive(
-        ticket_id=ticket.id,
-        archive_no=f'A{ticket.ticket_no}',
-        title=ticket.title,
-        summary=ticket.description,
-        fault_type=ticket.fault_type,
-        fault_location=ticket.fault_location,
-        solution=ticket.description,
-        materials_used='; '.join(materials_list),
-        total_cost=total_cost,
-        reporter_name=ticket.contact_name,
-        technician_name=assigned_user.name if assigned_user else '',
-        reported_at=ticket.reported_at,
-        completed_at=ticket.completed_at,
-        rating=evaluation.overall_rating if evaluation else None,
-        evaluation_comment=evaluation.comment if evaluation else '',
-        archived_at=datetime.utcnow(),
-        archived_by_id=current_user.id
-    )
-    db.session.add(archive)
+    if archive:
+        db.session.commit()
+        log_ticket(ticket.id, '手动归档',
+                   remark=f'{current_user.name} 手动创建档案 (档案号: {archive.archive_no})')
+        flash(f'手动归档成功！档案号：{archive.archive_no}', 'success')
+    else:
+        flash(f'归档失败：{error or "未知错误"}', 'danger')
+    
+    return redirect(url_for('tickets.detail', id=id))
 
 
 @tickets.route('/<int:id>/cancel')

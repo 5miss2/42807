@@ -277,26 +277,44 @@ class Evaluation(db.Model):
 class Archive(db.Model):
     __tablename__ = 'archives'
     id = db.Column(db.Integer, primary_key=True)
-    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'))
+    ticket_id = db.Column(db.Integer, db.ForeignKey('tickets.id'), unique=True)
     
-    archive_no = db.Column(db.String(64), unique=True, index=True)
-    title = db.Column(db.String(256))
+    archive_no = db.Column(db.String(64), unique=True, index=True, nullable=False)
+    title = db.Column(db.String(256), nullable=False)
     summary = db.Column(db.Text)
     
     fault_type = db.Column(db.String(128))
     fault_location = db.Column(db.String(256))
+    fault_analysis = db.Column(db.Text)
     solution = db.Column(db.Text)
+    repair_process = db.Column(db.Text)
     materials_used = db.Column(db.Text)
+    material_cost = db.Column(db.Float, default=0.0)
+    labor_cost = db.Column(db.Float, default=0.0)
     total_cost = db.Column(db.Float, default=0.0)
     
     reporter_name = db.Column(db.String(64))
+    reporter_phone = db.Column(db.String(20))
     technician_name = db.Column(db.String(64))
+    technician_department = db.Column(db.String(128))
     
     reported_at = db.Column(db.DateTime)
+    assigned_at = db.Column(db.DateTime)
+    started_at = db.Column(db.DateTime)
     completed_at = db.Column(db.DateTime)
+    accepted_at = db.Column(db.DateTime)
+    closed_at = db.Column(db.DateTime)
+    
+    estimated_time = db.Column(db.Integer)
+    actual_time = db.Column(db.Integer)
+    
+    priority = db.Column(db.String(16))
     
     rating = db.Column(db.Integer)
     evaluation_comment = db.Column(db.Text)
+    evaluation_suggestions = db.Column(db.Text)
+    
+    is_archived_automatically = db.Column(db.Boolean, default=False)
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     archived_at = db.Column(db.DateTime, default=datetime.utcnow)

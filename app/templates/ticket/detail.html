@@ -46,6 +46,10 @@
                     {% else %}
                     <span class="badge bg-secondary ms-1">低</span>
                     {% endif %}
+                    
+                    {% if is_archived %}
+                    <span class="badge bg-info ms-1"><i class="bi bi-archive"></i> 已归档</span>
+                    {% endif %}
                 </div>
             </div>
             <div class="card-body">
@@ -208,6 +212,21 @@
                        onclick="return confirm('确定取消该工单吗？')">
                         <i class="bi bi-x-circle me-2"></i>取消工单
                     </a>
+                    {% endif %}
+                    
+                    {% if can_manual_archive %}
+                    <form action="{{ url_for('tickets.manual_archive', id=ticket.id) }}" method="post"
+                          onsubmit="return confirm('确定要手动创建维修档案吗？')">
+                        <button type="submit" class="btn btn-info w-100">
+                            <i class="bi bi-archive me-2"></i>手动归档
+                        </button>
+                    </form>
+                    {% endif %}
+                    
+                    {% if is_archived %}
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-archive me-1"></i>该工单已生成维修档案
+                    </div>
                     {% endif %}
                 </div>
             </div>
