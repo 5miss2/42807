@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}个人中心 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-person-circle me-2"></i>个人中心</h1>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body text-center py-4">
+                <div class="mb-3">
+                    <i class="bi bi-person-circle text-primary" style="font-size: 5rem;"></i>
+                </div>
+                <h4>{{ current_user.name }}</h4>
+                <p class="text-muted mb-0">@{{ current_user.username }}</p>
+                <p class="text-muted">
+                    <span class="badge bg-primary">
+                        {{ current_user.role.name if current_user.role else '无角色' }}
+                    </span>
+                </p>
+                <div class="d-grid gap-2 mt-3">
+                    <a href="{{ url_for('auth.edit_profile') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-pencil me-2"></i>编辑资料
+                    </a>
+                    <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-key me-2"></i>修改密码
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>基本信息
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">用户名</div>
+                    <div class="col-sm-9">{{ current_user.username }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">姓名</div>
+                    <div class="col-sm-9">{{ current_user.name }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">邮箱</div>
+                    <div class="col-sm-9">{{ current_user.email or '未设置' }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">电话</div>
+                    <div class="col-sm-9">{{ current_user.phone or '未设置' }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">部门</div>
+                    <div class="col-sm-9">{{ current_user.department or '未设置' }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-3 text-muted">角色</div>
+                    <div class="col-sm-9">
+                        <span class="badge bg-primary">
+                            {{ current_user.role.name if current_user.role else '无角色' }}
+                        </span>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-sm-3 text-muted">注册时间</div>
+                    <div class="col-sm-9">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-shield-check me-2"></i>权限信息
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <ul class="list-unstyled">
+                            <li class="mb-2">
+                                {% if current_user.can(1) or current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                故障上报
+                            </li>
+                            <li class="mb-2">
+                                {% if current_user.can(4) or current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                工单派单
+                            </li>
+                            <li class="mb-2">
+                                {% if current_user.can(8) or current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                执行维修
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <ul class="list-unstyled">
+                            <li class="mb-2">
+                                {% if current_user.can(16) or current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                管理耗材
+                            </li>
+                            <li class="mb-2">
+                                {% if current_user.can(128) or current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                查看档案
+                            </li>
+                            <li class="mb-2">
+                                {% if current_user.is_administrator() %}
+                                <i class="bi bi-check-circle-fill text-success me-2"></i>
+                                {% else %}
+                                <i class="bi bi-x-circle-fill text-danger me-2"></i>
+                                {% endif %}
+                                系统管理员
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
