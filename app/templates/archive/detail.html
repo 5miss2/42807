@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}档案详情 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="bi bi-archive me-2"></i>档案详情</h1>
+    <a href="{{ url_for('archives.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-2"></i>返回列表
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>档案信息
+                <code class="ms-2">{{ archive.archive_no }}</code>
+            </div>
+            <div class="card-body">
+                <h5 class="mb-3">{{ archive.title }}</h5>
+                {% if archive.summary %}
+                <p class="text-muted mb-4">{{ archive.summary }}</p>
+                {% endif %}
+                
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <small class="text-muted">故障类型</small>
+                        <div>{{ archive.fault_type or '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <small class="text-muted">故障位置</small>
+                        <div>{{ archive.fault_location or '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <small class="text-muted">优先级</small>
+                        <div>
+                            {% if archive.priority == '紧急' %}
+                            <span class="badge bg-danger">紧急</span>
+                            {% elif archive.priority == '高' %}
+                            <span class="badge bg-warning">高</span>
+                            {% elif archive.priority == '中' %}
+                            <span class="badge bg-primary">中</span>
+                            {% elif archive.priority == '低' %}
+                            <span class="badge bg-secondary">低</span>
+                            {% else %}
+                            -
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">报告人</small>
+                        <div>{{ archive.reporter_name or '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">维修人员</small>
+                        <div>{{ archive.technician_name or '-' }}</div>
+                        {% if archive.technician_department %}
+                        <small class="text-muted">({{ archive.technician_department }})</small>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">耗材费用</small>
+                        <div>¥ {{ archive.material_cost or '0.00' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">人工费用</small>
+                        <div>¥ {{ archive.labor_cost or '0.00' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">总费用</small>
+                        <div class="fw-bold">¥ {{ archive.total_cost or '0.00' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">实际工时</small>
+                        <div>{{ archive.actual_time|string + ' 分钟' if archive.actual_time else '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">上报时间</small>
+                        <div>{{ archive.reported_at.strftime('%Y-%m-%d %H:%M') if archive.reported_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">派单时间</small>
+                        <div>{{ archive.assigned_at.strftime('%Y-%m-%d %H:%M') if archive.assigned_at else '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">开始维修时间</small>
+                        <div>{{ archive.started_at.strftime('%Y-%m-%d %H:%M') if archive.started_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">完成时间</small>
+                        <div>{{ archive.completed_at.strftime('%Y-%m-%d %H:%M') if archive.completed_at else '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">验收时间</small>
+                        <div>{{ archive.accepted_at.strftime('%Y-%m-%d %H:%M') if archive.accepted_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <small class="text-muted">关闭时间</small>
+                        <div>{{ archive.closed_at.strftime('%Y-%m-%d %H:%M') if archive.closed_at else '-' }}</div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                {% if archive.fault_analysis %}
+                <div class="mb-4">
+                    <small class="text-muted">故障分析</small>
+                    <div>{{ archive.fault_analysis }}</div>
+                </div>
+                {% endif %}
+                
+                {% if archive.solution %}
+                <div class="mb-4">
+                    <small class="text-muted">解决方案</small>
+                    <div>{{ archive.solution }}</div>
+                </div>
+                {% endif %}
+                
+                {% if archive.repair_process %}
+                <div class="mb-4">
+                    <small class="text-muted">维修过程</small>
+                    <div>{{ archive.repair_process }}</div>
+                </div>
+                {% endif %}
+                
+                {% if archive.materials_used %}
+                <div class="mb-4">
+                    <small class="text-muted">使用耗材</small>
+                    <div>{{ archive.materials_used }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if archive.rating or archive.evaluation_comment %}
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-star me-2"></i>服务评价
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <strong>总体评价：</strong>
+                    <span class="text-warning ms-2">
+                        {% for i in range(archive.rating or 0) %}
+                        <i class="bi bi-star-fill"></i>
+                        {% endfor %}
+                        {% for i in range(5 - (archive.rating or 0)) %}
+                        <i class="bi bi-star"></i>
+                        {% endfor %}
+                    </span>
+                </div>
+                {% if archive.evaluation_comment %}
+                <div>
+                    <strong>评价内容：</strong>
+                    <p class="text-muted mb-0">{{ archive.evaluation_comment }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>归档信息
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-sm-5 text-muted">归档类型</div>
+                    <div class="col-sm-7">
+                        {% if archive.is_archived_automatically %}
+                        <span class="badge bg-info">自动归档</span>
+                        {% else %}
+                        <span class="badge bg-secondary">手动归档</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-5 text-muted">归档时间</div>
+                    <div class="col-sm-7">{{ archive.archived_at.strftime('%Y-%m-%d %H:%M') if archive.archived_at else '-' }}</div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-sm-5 text-muted">创建时间</div>
+                    <div class="col-sm-7">{{ archive.created_at.strftime('%Y-%m-%d %H:%M') if archive.created_at else '-' }}</div>
+                </div>
+                {% if archive.reporter_phone %}
+                <div class="row">
+                    <div class="col-sm-5 text-muted">联系电话</div>
+                    <div class="col-sm-7">{{ archive.reporter_phone }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if ticket %}
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-link me-2"></i>关联工单
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <a href="{{ url_for('tickets.detail', id=ticket.id) }}" class="text-decoration-none">
+                        {{ ticket.title }}
+                    </a>
+                </div>
+                <div class="text-muted small">
+                    工单号：{{ ticket.ticket_no }}
+                </div>
+                <a href="{{ url_for('tickets.detail', id=ticket.id) }}" 
+                   class="btn btn-sm btn-outline-primary mt-3">
+                    <i class="bi bi-eye me-1"></i>查看工单
+                </a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

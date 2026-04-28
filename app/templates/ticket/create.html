@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}故障上报 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-plus-circle me-2"></i>故障上报</h1>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>请填写故障信息
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.title.label(class="form-label") }}
+                        <span class="text-danger">*</span>
+                        {{ form.title(class="form-control", placeholder="简要描述故障问题") }}
+                        {% if form.title.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.title.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.description.label(class="form-label") }}
+                        <span class="text-danger">*</span>
+                        {{ form.description(class="form-control", rows=5, placeholder="详细描述故障情况...") }}
+                        {% if form.description.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.description.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.fault_type.label(class="form-label") }}
+                            {{ form.fault_type(class="form-control", placeholder="例如：水电维修、设备故障") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.fault_location.label(class="form-label") }}
+                            {{ form.fault_location(class="form-control", placeholder="例如：A栋101室、停车场") }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.contact_name.label(class="form-label") }}
+                            {{ form.contact_name(class="form-control", placeholder="联系人姓名") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.contact_phone.label(class="form-label") }}
+                            {{ form.contact_phone(class="form-control", placeholder="联系电话") }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        {{ form.priority.label(class="form-label") }}
+                        {{ form.priority(class="form-select") }}
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send me-2"></i>提交上报
+                        </button>
+                        <a href="{{ url_for('tickets.index') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>返回列表
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

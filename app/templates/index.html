@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-speedometer2 me-2"></i>仪表盘</h1>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-primary mb-1">{{ stats.total }}</h3>
+                <small class="text-muted">总工单数</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-warning mb-1">{{ stats.pending }}</h3>
+                <small class="text-muted">待处理</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-info mb-1">{{ stats.in_progress }}</h3>
+                <small class="text-muted">处理中</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-success mb-1">{{ stats.completed }}</h3>
+                <small class="text-muted">已完成</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-secondary mb-1">{{ stats.closed }}</h3>
+                <small class="text-muted">已关闭</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 col-sm-6">
+        <div class="card card-dashboard">
+            <div class="card-body text-center">
+                <h3 class="text-primary mb-1">{{ stats.today }}</h3>
+                <small class="text-muted">今日新增</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2"></i>最近工单</span>
+                <a href="{{ url_for('tickets.index') }}" class="btn btn-sm btn-outline-primary">查看全部</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>工单号</th>
+                                <th>标题</th>
+                                <th>状态</th>
+                                <th>优先级</th>
+                                <th>创建时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ticket in recent_tickets %}
+                            <tr>
+                                <td><code>{{ ticket.ticket_no }}</code></td>
+                                <td>{{ ticket.title[:30] }}{% if ticket.title|length > 30 %}...{% endif %}</td>
+                                <td>
+                                    {% if ticket.status == TicketStatus.PENDING %}
+                                    <span class="badge bg-warning status-badge">待处理</span>
+                                    {% elif ticket.status == TicketStatus.ASSIGNED %}
+                                    <span class="badge bg-info status-badge">已派单</span>
+                                    {% elif ticket.status == TicketStatus.IN_PROGRESS %}
+                                    <span class="badge bg-primary status-badge">处理中</span>
+                                    {% elif ticket.status == TicketStatus.COMPLETED %}
+                                    <span class="badge bg-success status-badge">已完成</span>
+                                    {% elif ticket.status == TicketStatus.CLOSED %}
+                                    <span class="badge bg-secondary status-badge">已关闭</span>
+                                    {% elif ticket.status == TicketStatus.CANCELLED %}
+                                    <span class="badge bg-danger status-badge">已取消</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary status-badge">{{ ticket.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if ticket.priority == '紧急' %}
+                                    <span class="badge bg-danger">紧急</span>
+                                    {% elif ticket.priority == '高' %}
+                                    <span class="badge bg-warning">高</span>
+                                    {% elif ticket.priority == '中' %}
+                                    <span class="badge bg-primary">中</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">低</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td class="table-actions">
+                                    <a href="{{ url_for('tickets.detail', id=ticket.id) }}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted py-4">
+                                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                                    暂无工单
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        {% if low_stock_materials %}
+        <div class="card mb-4">
+            <div class="card-header text-warning">
+                <i class="bi bi-exclamation-triangle me-2"></i>库存预警
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for material in low_stock_materials %}
+                    <a href="{{ url_for('materials.detail', id=material.id) }}" 
+                       class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ material.name }}</strong>
+                            <br>
+                            <small class="text-muted">{{ material.spec or '无规格' }}</small>
+                        </div>
+                        <span class="badge bg-danger rounded-pill">
+                            库存: {{ material.stock_quantity }}
+                        </span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-lightning-charge me-2"></i>快捷操作
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('tickets.create') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-2"></i>上报故障
+                    </a>
+                    <a href="{{ url_for('tickets.index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-list-check me-2"></i>查看工单
+                    </a>
+                    <a href="{{ url_for('materials.index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-box-seam me-2"></i>耗材库存
+                    </a>
+                    <a href="{{ url_for('archives.index') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-archive me-2"></i>维修档案
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>系统说明
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled mb-0 small">
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>故障上报</li>
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>工单派发</li>
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>现场维修</li>
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>耗材领用</li>
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>完工验收</li>
+                    <li class="mb-2"><i class="bi bi-check-circle text-success me-2"></i>服务评价</li>
+                    <li><i class="bi bi-check-circle text-success me-2"></i>维修档案</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
