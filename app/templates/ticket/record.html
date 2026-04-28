@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}维修记录 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-pencil-square me-2"></i>填写维修记录</h1>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>工单信息
+            </div>
+            <div class="card-body">
+                <h5 class="mb-2">{{ ticket.title }}</h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <small class="text-muted">工单号</small>
+                        <div>{{ ticket.ticket_no }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">故障类型</small>
+                        <div>{{ ticket.fault_type or '-' }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">故障位置</small>
+                        <div>{{ ticket.fault_location or '-' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-file-text me-2"></i>维修记录
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.fault_analysis.label(class="form-label") }}
+                        {{ form.fault_analysis(class="form-control", rows=3, placeholder="请详细分析故障原因...") }}
+                        {% if form.fault_analysis.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.fault_analysis.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.solution.label(class="form-label") }}
+                        {{ form.solution(class="form-control", rows=3, placeholder="请描述解决方案...") }}
+                        {% if form.solution.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.solution.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.repair_process.label(class="form-label") }}
+                        {{ form.repair_process(class="form-control", rows=4, placeholder="请详细描述维修过程...") }}
+                        {% if form.repair_process.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.repair_process.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.actual_time.label(class="form-label") }}
+                            {{ form.actual_time(class="form-control", placeholder="实际工时（分钟）") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.actual_cost.label(class="form-label") }}
+                            {{ form.actual_cost(class="form-control", placeholder="实际费用") }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        {{ form.remark.label(class="form-label") }}
+                        {{ form.remark(class="form-control", rows=2, placeholder="其他备注信息") }}
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-save me-2"></i>保存记录
+                        </button>
+                        <a href="{{ url_for('tickets.detail', id=ticket.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>返回
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

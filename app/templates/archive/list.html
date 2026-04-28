@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}维修档案 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="bi bi-archive me-2"></i>维修档案</h1>
+    <a href="{{ url_for('archives.stats') }}" class="btn btn-outline-info">
+        <i class="bi bi-bar-chart me-2"></i>统计分析
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">关键词搜索</label>
+                <input type="text" name="keyword" class="form-control" 
+                       placeholder="搜索工单号、标题、故障类型..."
+                       value="{{ keyword }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">评价星级</label>
+                <select name="rating" class="form-select">
+                    <option value="0">全部</option>
+                    <option value="5" {% if rating == 5 %}selected{% endif %}>5星</option>
+                    <option value="4" {% if rating == 4 %}selected{% endif %}>4星</option>
+                    <option value="3" {% if rating == 3 %}selected{% endif %}>3星</option>
+                    <option value="2" {% if rating == 2 %}selected{% endif %}>2星</option>
+                    <option value="1" {% if rating == 1 %}selected{% endif %}>1星</option>
+                </select>
+            </div>
+            <div class="col-md-2 align-self-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-search me-1"></i>搜索
+                </button>
+            </div>
+            <div class="col-md-3 align-self-end">
+                <a href="{{ url_for('archives.index') }}" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>档案编号</th>
+                        <th>标题</th>
+                        <th>故障类型</th>
+                        <th>报告人</th>
+                        <th>维修人员</th>
+                        <th>总费用</th>
+                        <th>评价</th>
+                        <th>归档时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for archive in archives %}
+                    <tr>
+                        <td><code>{{ archive.archive_no }}</code></td>
+                        <td>{{ archive.title[:30] }}{% if archive.title|length > 30 %}...{% endif %}</td>
+                        <td>{{ archive.fault_type or '-' }}</td>
+                        <td>{{ archive.reporter_name or '-' }}</td>
+                        <td>{{ archive.technician_name or '-' }}</td>
+                        <td>¥ {{ archive.total_cost or '0.00' }}</td>
+                        <td>
+                            {% if archive.rating %}
+                            <span class="text-warning">
+                                {% for i in range(archive.rating) %}
+                                <i class="bi bi-star-fill"></i>
+                                {% endfor %}
+                                {% for i in range(5 - archive.rating) %}
+                                <i class="bi bi-star"></i>
+                                {% endfor %}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ archive.archived_at.strftime('%Y-%m-%d') }}</td>
+                        <td class="table-actions">
+                            <a href="{{ url_for('archives.detail', id=archive.id) }}" 
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-5">
+                            <i class="bi bi-archive fs-1 d-block mb-2"></i>
+                            暂无档案数据
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav aria-label="Page navigation" class="mt-4">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('archives.index', page=pagination.prev_num, keyword=keyword, rating=rating) }}">
+                上一页
+            </a>
+        </li>
+        
+        {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=3) %}
+        {% if page_num %}
+        <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('archives.index', page=page_num, keyword=keyword, rating=rating) }}">
+                {{ page_num }}
+            </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        {% endfor %}
+        
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('archives.index', page=pagination.next_num, keyword=keyword, rating=rating) }}">
+                下一页
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

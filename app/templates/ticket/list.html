@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}工单列表 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="bi bi-ticket-perforated me-2"></i>工单列表</h1>
+    <a href="{{ url_for('tickets.create') }}" class="btn btn-primary">
+        <i class="bi bi-plus-circle me-2"></i>上报故障
+    </a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">状态筛选</label>
+                <select name="status" class="form-select">
+                    <option value="">全部状态</option>
+                    <option value="{{ TicketStatus.PENDING }}" {% if current_status == TicketStatus.PENDING %}selected{% endif %}>待处理</option>
+                    <option value="{{ TicketStatus.ASSIGNED }}" {% if current_status == TicketStatus.ASSIGNED %}selected{% endif %}>已派单</option>
+                    <option value="{{ TicketStatus.IN_PROGRESS }}" {% if current_status == TicketStatus.IN_PROGRESS %}selected{% endif %}>处理中</option>
+                    <option value="{{ TicketStatus.PENDING_MATERIAL }}" {% if current_status == TicketStatus.PENDING_MATERIAL %}selected{% endif %}>待耗材</option>
+                    <option value="{{ TicketStatus.COMPLETED }}" {% if current_status == TicketStatus.COMPLETED %}selected{% endif %}>已完成</option>
+                    <option value="{{ TicketStatus.ACCEPTED }}" {% if current_status == TicketStatus.ACCEPTED %}selected{% endif %}>已验收</option>
+                    <option value="{{ TicketStatus.CLOSED }}" {% if current_status == TicketStatus.CLOSED %}selected{% endif %}>已关闭</option>
+                    <option value="{{ TicketStatus.CANCELLED }}" {% if current_status == TicketStatus.CANCELLED %}selected{% endif %}>已取消</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">优先级</label>
+                <select name="priority" class="form-select">
+                    <option value="">全部优先级</option>
+                    <option value="{{ TicketPriority.LOW }}" {% if current_priority == TicketPriority.LOW %}selected{% endif %}>低</option>
+                    <option value="{{ TicketPriority.MEDIUM }}" {% if current_priority == TicketPriority.MEDIUM %}selected{% endif %}>中</option>
+                    <option value="{{ TicketPriority.HIGH }}" {% if current_priority == TicketPriority.HIGH %}selected{% endif %}>高</option>
+                    <option value="{{ TicketPriority.URGENT }}" {% if current_priority == TicketPriority.URGENT %}selected{% endif %}>紧急</option>
+                </select>
+            </div>
+            <div class="col-md-3 align-self-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i>筛选
+                </button>
+            </div>
+            <div class="col-md-3 align-self-end">
+                <a href="{{ url_for('tickets.index') }}" class="btn btn-outline-secondary w-100">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>工单号</th>
+                        <th>标题</th>
+                        <th>故障类型</th>
+                        <th>位置</th>
+                        <th>状态</th>
+                        <th>优先级</th>
+                        <th>报告人</th>
+                        <th>指派给</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ticket in tickets %}
+                    <tr>
+                        <td><code class="fw-bold">{{ ticket.ticket_no }}</code></td>
+                        <td>{{ ticket.title[:25] }}{% if ticket.title|length > 25 %}...{% endif %}</td>
+                        <td>{{ ticket.fault_type or '-' }}</td>
+                        <td>{{ ticket.fault_location or '-' }}</td>
+                        <td>
+                            {% if ticket.status == TicketStatus.PENDING %}
+                            <span class="badge bg-warning status-badge">待处理</span>
+                            {% elif ticket.status == TicketStatus.ASSIGNED %}
+                            <span class="badge bg-info status-badge">已派单</span>
+                            {% elif ticket.status == TicketStatus.IN_PROGRESS %}
+                            <span class="badge bg-primary status-badge">处理中</span>
+                            {% elif ticket.status == TicketStatus.PENDING_MATERIAL %}
+                            <span class="badge bg-secondary status-badge">待耗材</span>
+                            {% elif ticket.status == TicketStatus.COMPLETED %}
+                            <span class="badge bg-success status-badge">已完成</span>
+                            {% elif ticket.status == TicketStatus.ACCEPTED %}
+                            <span class="badge bg-success status-badge">已验收</span>
+                            {% elif ticket.status == TicketStatus.CLOSED %}
+                            <span class="badge bg-secondary status-badge">已关闭</span>
+                            {% elif ticket.status == TicketStatus.CANCELLED %}
+                            <span class="badge bg-danger status-badge">已取消</span>
+                            {% else %}
+                            <span class="badge bg-secondary status-badge">{{ ticket.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ticket.priority == TicketPriority.URGENT %}
+                            <span class="badge bg-danger">紧急</span>
+                            {% elif ticket.priority == TicketPriority.HIGH %}
+                            <span class="badge bg-warning">高</span>
+                            {% elif ticket.priority == TicketPriority.MEDIUM %}
+                            <span class="badge bg-primary">中</span>
+                            {% else %}
+                            <span class="badge bg-secondary">低</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ ticket.reporter.name if ticket.reporter else '-' }}</td>
+                        <td>{{ ticket.assigned_to.name if ticket.assigned_to else '-' }}</td>
+                        <td>{{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td class="table-actions">
+                            <a href="{{ url_for('tickets.detail', id=ticket.id) }}" 
+                               class="btn btn-sm btn-outline-primary" title="查看详情">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-5">
+                            <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                            暂无工单
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if pagination.pages > 1 %}
+<nav aria-label="Page navigation" class="mt-4">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('tickets.index', page=pagination.prev_num, status=current_status, priority=current_priority) }}">
+                上一页
+            </a>
+        </li>
+        
+        {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=3) %}
+        {% if page_num %}
+        <li class="page-item {% if page_num == pagination.page %}active{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('tickets.index', page=page_num, status=current_status, priority=current_priority) }}">
+                {{ page_num }}
+            </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        {% endfor %}
+        
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link" 
+               href="{{ url_for('tickets.index', page=pagination.next_num, status=current_status, priority=current_priority) }}">
+                下一页
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
