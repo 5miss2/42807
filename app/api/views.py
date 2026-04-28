@@ -6,7 +6,7 @@ from app.api import api
 from app.models import (
     Ticket, TicketStatus, TicketPriority, User, Role,
     Material, MaterialCategory, Evaluation, Archive,
-    Permission
+    Permission, TicketLog
 )
 from functools import wraps
 
@@ -81,9 +81,9 @@ def get_tickets():
     if priority:
         query = query.filter_by(priority=priority)
     
-    if current_user.role and current_user.role.name == '维修人员':
+    if current_user.can(Permission.EXECUTE_REPAIR) and not current_user.is_administrator():
         query = query.filter_by(assigned_to_id=current_user.id)
-    elif current_user.role and current_user.role.name == '业主':
+    elif current_user.can(Permission.REPORT_FAULT) and not current_user.is_administrator() and not current_user.can(Permission.ASSIGN_TICKET):
         query = query.filter_by(reporter_id=current_user.id)
     
     pagination = query.order_by(Ticket.created_at.desc()).paginate(
@@ -103,10 +103,10 @@ def get_tickets():
 def get_ticket(id):
     ticket = Ticket.query.get_or_404(id)
     
-    if current_user.role and current_user.role.name == '维修人员':
+    if current_user.can(Permission.EXECUTE_REPAIR) and not current_user.is_administrator():
         if ticket.assigned_to_id != current_user.id:
             abort(403)
-    elif current_user.role and current_user.role.name == '业主':
+    elif current_user.can(Permission.REPORT_FAULT) and not current_user.is_administrator() and not current_user.can(Permission.ASSIGN_TICKET):
         if ticket.reporter_id != current_user.id:
             abort(403)
     
@@ -116,6 +116,9 @@ def get_ticket(id):
 @api.route('/tickets', methods=['POST'])
 @api_required
 def create_ticket():
+    if not current_user.can(Permission.REPORT_FAULT) and not current_user.is_administrator():
+        return jsonify({'error': 'Forbidden', 'message': '您没有权限上报故障'}), 403
+    
     data = request.get_json()
     
     if not data or 'title' not in data or 'description' not in data:
@@ -138,6 +141,17 @@ def create_ticket():
     )
     
     db.session.add(ticket)
+    db.session.flush()
+    
+    log = TicketLog(
+        ticket_id=ticket.id,
+        action='工单创建',
+        to_status=TicketStatus.PENDING,
+        operator_id=current_user.id,
+        operator_name=current_user.name,
+        remark='通过API创建工单'
+    )
+    db.session.add(log)
     db.session.commit()
     
     return jsonify({
@@ -167,7 +181,48 @@ def update_ticket_status(id):
         return jsonify({'error': 'Bad Request', 'message': '无效的状态值'}), 400
     
     old_status = ticket.status
+    
+    if not current_user.is_administrator():
+        has_permission = False
+        
+        if new_status == TicketStatus.ASSIGNED:
+            if current_user.can(Permission.ASSIGN_TICKET):
+                has_permission = True
+                ticket.assigned_at = datetime.utcnow()
+        elif new_status in [TicketStatus.IN_PROGRESS, TicketStatus.PENDING_MATERIAL, TicketStatus.COMPLETED]:
+            if current_user.can(Permission.EXECUTE_REPAIR) and ticket.assigned_to_id == current_user.id:
+                has_permission = True
+                if new_status == TicketStatus.IN_PROGRESS:
+                    ticket.started_at = datetime.utcnow()
+                elif new_status == TicketStatus.COMPLETED:
+                    ticket.completed_at = datetime.utcnow()
+        elif new_status == TicketStatus.ACCEPTED:
+            if current_user.can(Permission.ACCEPT_TASK):
+                has_permission = True
+                ticket.accepted_at = datetime.utcnow()
+        elif new_status == TicketStatus.CLOSED:
+            if current_user.can(Permission.ASSIGN_TICKET):
+                has_permission = True
+                ticket.closed_at = datetime.utcnow()
+        elif new_status == TicketStatus.CANCELLED:
+            if ticket.reporter_id == current_user.id and old_status in [TicketStatus.DRAFT, TicketStatus.PENDING]:
+                has_permission = True
+        
+        if not has_permission:
+            return jsonify({'error': 'Forbidden', 'message': '您没有权限更新此工单状态'}), 403
+    
     ticket.status = new_status
+    
+    log = TicketLog(
+        ticket_id=ticket.id,
+        action='状态变更',
+        from_status=old_status,
+        to_status=new_status,
+        operator_id=current_user.id,
+        operator_name=current_user.name,
+        remark='通过API更新状态'
+    )
+    db.session.add(log)
     db.session.commit()
     
     return jsonify({

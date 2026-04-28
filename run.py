@@ -18,19 +18,46 @@ def initdb():
     db.create_all()
     
     if Role.query.count() == 0:
-        roles = [
-            {'name': '管理员', 'description': '系统管理员，拥有所有权限'},
-            {'name': '物业经理', 'description': '物业经理，管理工单和人员'},
-            {'name': '维修人员', 'description': '维修人员，执行维修任务'},
-            {'name': '业主', 'description': '业主，上报故障和评价服务'}
+        roles_data = [
+            {
+                'name': '管理员', 
+                'description': '系统管理员，拥有所有权限',
+                'permissions': Permission.ADMINISTER
+            },
+            {
+                'name': '物业经理', 
+                'description': '物业经理，管理工单和人员',
+                'permissions': Permission.CREATE_TICKET | Permission.ASSIGN_TICKET | 
+                               Permission.ACCEPT_TASK | Permission.MANAGE_MATERIALS | 
+                               Permission.VIEW_ARCHIVES | Permission.REPORT_FAULT
+            },
+            {
+                'name': '维修人员', 
+                'description': '维修人员，执行维修任务',
+                'permissions': Permission.EXECUTE_REPAIR | Permission.REPORT_FAULT
+            },
+            {
+                'name': '业主', 
+                'description': '业主，上报故障和评价服务',
+                'permissions': Permission.REPORT_FAULT | Permission.EVALUATE_SERVICE
+            }
         ]
         
-        for role_data in roles:
-            role = Role(name=role_data['name'], description=role_data['description'])
+        for role_data in roles_data:
+            role = Role(
+                name=role_data['name'], 
+                description=role_data['description'],
+                permissions=role_data['permissions']
+            )
             db.session.add(role)
         
         db.session.commit()
         print('数据库初始化完成！已创建基础角色。')
+        print('角色权限已配置：')
+        print('  - 管理员: 所有权限')
+        print('  - 物业经理: 创建工单、派单、验收、管理耗材、查看档案、上报故障')
+        print('  - 维修人员: 执行维修、上报故障')
+        print('  - 业主: 上报故障、评价服务')
     else:
         print('数据库已存在，无需初始化。')
 

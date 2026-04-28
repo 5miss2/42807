@@ -6,7 +6,7 @@ from app.materials import materials
 from app.forms import MaterialForm, MaterialCategoryForm, InventoryForm
 from app.models import (
     Material, MaterialCategory, InventoryRecord, 
-    Permission, Ticket, MaterialUsage
+    Permission, MaterialUsage
 )
 
 

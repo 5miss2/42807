@@ -2,7 +2,7 @@ from flask import render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 from app import db
 from app.main import main
-from app.models import Ticket, TicketStatus, User, Material, Evaluation
+from app.models import Ticket, TicketStatus, User, Material, Permission
 from datetime import datetime, timedelta
 from sqlalchemy import func
 
@@ -67,8 +67,7 @@ def dashboard():
 @main.route('/users')
 @login_required
 def user_list():
-    from app.decorators import admin_required
-    if not current_user.is_administrator() and not current_user.can(0x02):
+    if not current_user.is_administrator() and not current_user.can(Permission.CREATE_TICKET):
         flash('您没有权限查看用户列表。', 'danger')
         return redirect(url_for('main.index'))
     

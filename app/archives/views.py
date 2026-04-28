@@ -4,6 +4,7 @@ from flask_login import login_required, current_user
 from app import db
 from app.archives import archives
 from app.models import Archive, Permission, Ticket, User
+from sqlalchemy import func
 
 
 @archives.route('/')
@@ -79,8 +80,6 @@ def stats():
         return redirect(url_for('main.index'))
     
     total_archives = Archive.query.count()
-    
-    from sqlalchemy import func
     
     rating_stats = db.session.query(
         Archive.rating,

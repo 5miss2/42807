@@ -1,5 +1,5 @@
 from datetime import datetime
-from flask import render_template, redirect, url_for, flash, request, abort
+from flask import render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 from app import db
 from app.tickets import tickets
@@ -11,7 +11,7 @@ from app.models import (
 )
 
 
-def log_ticket(ticket_id, action, from_status=None, to_status=None, remark=''):
+def log_ticket(ticket_id, action, from_status=None, to_status=None, remark='', commit=True):
     log = TicketLog(
         ticket_id=ticket_id,
         action=action,
@@ -22,7 +22,8 @@ def log_ticket(ticket_id, action, from_status=None, to_status=None, remark=''):
         remark=remark
     )
     db.session.add(log)
-    db.session.commit()
+    if commit:
+        db.session.commit()
 
 
 def generate_ticket_no():
@@ -32,303 +33,6 @@ def generate_ticket_no():
         Ticket.ticket_no.like(f'T{date_str}%')
     ).count() + 1
     return f'T{date_str}{count:04d}'
-
-
-@tickets.route('/')
-@login_required
-def index():
-    page = request.args.get('page', 1, type=int)
-    status = request.args.get('status', '')
-    priority = request.args.get('priority', '')
-    
-    query = Ticket.query
-    
-    if status:
-        query = query.filter_by(status=status)
-    if priority:
-        query = query.filter_by(priority=priority)
-    
-    if current_user.role and current_user.role.name == '维修人员':
-        query = query.filter_by(assigned_to_id=current_user.id)
-    elif current_user.role and current_user.role.name == '业主':
-        query = query.filter_by(reporter_id=current_user.id)
-    
-    pagination = query.order_by(Ticket.created_at.desc()).paginate(
-        page=page, per_page=20, error_out=False
-    )
-    ticket_list = pagination.items
-    
-    return render_template('ticket/list.html',
-                         tickets=ticket_list,
-                         pagination=pagination,
-                         current_status=status,
-                         current_priority=priority,
-                         TicketStatus=TicketStatus,
-                         TicketPriority=TicketPriority)
-
-
-@tickets.route('/create', methods=['GET', 'POST'])
-@login_required
-def create():
-    form = TicketForm()
-    if form.validate_on_submit():
-        ticket = Ticket(
-            ticket_no=generate_ticket_no(),
-            title=form.title.data,
-            description=form.description.data,
-            fault_type=form.fault_type.data,
-            fault_location=form.fault_location.data,
-            contact_name=form.contact_name.data or current_user.name,
-            contact_phone=form.contact_phone.data or current_user.phone,
-            priority=form.priority.data,
-            status=TicketStatus.PENDING,
-            reporter_id=current_user.id,
-            reported_at=datetime.utcnow()
-        )
-        db.session.add(ticket)
-        db.session.commit()
-        
-        log_ticket(ticket.id, '故障上报', to_status=TicketStatus.PENDING, 
-                   remark=f'{current_user.name} 上报故障: {ticket.title}')
-        
-        flash('故障上报成功！工单号：' + ticket.ticket_no, 'success')
-        return redirect(url_for('tickets.detail', id=ticket.id))
-    
-    return render_template('ticket/create.html', form=form)
-
-
-@tickets.route('/<int:id>')
-@login_required
-def detail(id):
-    ticket = Ticket.query.get_or_404(id)
-    logs = TicketLog.query.filter_by(ticket_id=id).order_by(TicketLog.created_at.desc()).all()
-    repair_records = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.created_at.desc()).all()
-    material_usages = MaterialUsage.query.filter_by(ticket_id=id).order_by(MaterialUsage.created_at.desc()).all()
-    evaluations = Evaluation.query.filter_by(ticket_id=id).order_by(Evaluation.created_at.desc()).all()
-    
-    can_assign = current_user.can(Permission.ASSIGN_TICKET) or current_user.is_administrator()
-    can_execute = (current_user.id == ticket.assigned_to_id) or current_user.is_administrator()
-    can_evaluate = (current_user.id == ticket.reporter_id) and (ticket.status == TicketStatus.COMPLETED)
-    can_archive = (ticket.status in [TicketStatus.COMPLETED, TicketStatus.ACCEPTED, TicketStatus.CLOSED]) and \
-                  (can_assign or current_user.is_administrator())
-    
-    is_archived = is_ticket_archived(ticket.id)
-    
-    can_manual_archive = can_archive and not is_archived
-    
-    return render_template('ticket/detail.html',
-                         ticket=ticket,
-                         logs=logs,
-                         repair_records=repair_records,
-                         material_usages=material_usages,
-                         evaluations=evaluations,
-                         can_assign=can_assign,
-                         can_execute=can_execute,
-                         can_evaluate=can_evaluate,
-                         can_manual_archive=can_manual_archive,
-                         is_archived=is_archived,
-                         TicketStatus=TicketStatus)
-
-
-@tickets.route('/<int:id>/assign', methods=['GET', 'POST'])
-@login_required
-def assign(id):
-    ticket = Ticket.query.get_or_404(id)
-    
-    if ticket.status not in [TicketStatus.PENDING, TicketStatus.DRAFT]:
-        flash('该工单状态不允许派单。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    form = TicketAssignForm()
-    if form.validate_on_submit():
-        old_status = ticket.status
-        ticket.assigned_to_id = form.assigned_to_id.data
-        ticket.estimated_time = form.estimated_time.data
-        ticket.estimated_cost = form.estimated_cost.data
-        ticket.status = TicketStatus.ASSIGNED
-        ticket.assigned_at = datetime.utcnow()
-        db.session.commit()
-        
-        assigned_user = User.query.get(form.assigned_to_id.data)
-        log_ticket(ticket.id, '工单派单', 
-                   from_status=old_status,
-                   to_status=TicketStatus.ASSIGNED,
-                   remark=f'派单给: {assigned_user.name if assigned_user else "未知"}')
-        
-        flash('工单已派发。', 'success')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    return render_template('ticket/assign.html', form=form, ticket=ticket)
-
-
-@tickets.route('/<int:id>/start')
-@login_required
-def start(id):
-    ticket = Ticket.query.get_or_404(id)
-    
-    if ticket.status != TicketStatus.ASSIGNED:
-        flash('该工单状态不允许开始维修。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    if ticket.assigned_to_id != current_user.id and not current_user.is_administrator():
-        flash('您没有权限处理此工单。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    old_status = ticket.status
-    ticket.status = TicketStatus.IN_PROGRESS
-    ticket.started_at = datetime.utcnow()
-    db.session.commit()
-    
-    repair_record = RepairRecord(
-        ticket_id=ticket.id,
-        technician_id=current_user.id,
-        start_time=datetime.utcnow()
-    )
-    db.session.add(repair_record)
-    db.session.commit()
-    
-    log_ticket(ticket.id, '开始维修', 
-               from_status=old_status,
-               to_status=TicketStatus.IN_PROGRESS,
-               remark=f'{current_user.name} 开始维修')
-    
-    flash('已开始维修。', 'success')
-    return redirect(url_for('tickets.detail', id=id))
-
-
-@tickets.route('/<int:id>/record', methods=['GET', 'POST'])
-@login_required
-def record(id):
-    ticket = Ticket.query.get_or_404(id)
-    
-    if ticket.status != TicketStatus.IN_PROGRESS:
-        flash('该工单不在维修中状态。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    repair_record = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.id.desc()).first()
-    
-    form = RepairRecordForm(obj=repair_record)
-    if form.validate_on_submit():
-        if not repair_record:
-            repair_record = RepairRecord(
-                ticket_id=ticket.id,
-                technician_id=current_user.id
-            )
-            db.session.add(repair_record)
-        
-        repair_record.fault_analysis = form.fault_analysis.data
-        repair_record.solution = form.solution.data
-        repair_record.repair_process = form.repair_process.data
-        
-        db.session.commit()
-        
-        log_ticket(ticket.id, '更新维修记录', remark=f'{current_user.name} 更新维修记录')
-        flash('维修记录已更新。', 'success')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    return render_template('ticket/record.html', form=form, ticket=ticket)
-
-
-@tickets.route('/<int:id>/material', methods=['GET', 'POST'])
-@login_required
-def material(id):
-    ticket = Ticket.query.get_or_404(id)
-    
-    if ticket.status not in [TicketStatus.IN_PROGRESS, TicketStatus.PENDING_MATERIAL]:
-        flash('该工单状态不允许领用耗材。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    form = MaterialUsageForm()
-    if form.validate_on_submit():
-        material = Material.query.get(form.material_id.data)
-        if not material:
-            flash('耗材不存在。', 'danger')
-            return redirect(url_for('tickets.material', id=id))
-        
-        if material.stock_quantity < form.quantity.data:
-            flash('库存不足。当前库存：' + str(material.stock_quantity), 'danger')
-            return redirect(url_for('tickets.material', id=id))
-        
-        total_price = form.quantity.data * material.unit_price
-        
-        usage = MaterialUsage(
-            ticket_id=ticket.id,
-            material_id=material.id,
-            quantity=form.quantity.data,
-            unit_price=material.unit_price,
-            total_price=total_price,
-            used_by_id=current_user.id,
-            remark=form.remark.data
-        )
-        db.session.add(usage)
-        
-        before_qty = material.stock_quantity
-        material.stock_quantity -= form.quantity.data
-        
-        inventory = InventoryRecord(
-            material_id=material.id,
-            type='出库',
-            quantity=form.quantity.data,
-            before_quantity=before_qty,
-            after_quantity=material.stock_quantity,
-            operator_id=current_user.id,
-            remark=form.remark.data or f'工单 {ticket.ticket_no} 领用',
-            reference_no=ticket.ticket_no
-        )
-        db.session.add(inventory)
-        
-        old_status = ticket.status
-        ticket.status = TicketStatus.IN_PROGRESS
-        db.session.commit()
-        
-        log_ticket(ticket.id, '耗材领用',
-                   from_status=old_status,
-                   to_status=TicketStatus.IN_PROGRESS,
-                   remark=f'领用 {material.name} x {form.quantity.data}')
-        
-        flash('耗材领用成功。', 'success')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    usages = MaterialUsage.query.filter_by(ticket_id=id).order_by(MaterialUsage.created_at.desc()).all()
-    return render_template('ticket/material.html', form=form, ticket=ticket, usages=usages)
-
-
-@tickets.route('/<int:id>/complete')
-@login_required
-def complete(id):
-    ticket = Ticket.query.get_or_404(id)
-    
-    if ticket.status != TicketStatus.IN_PROGRESS:
-        flash('该工单状态不允许完成。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    if ticket.assigned_to_id != current_user.id and not current_user.is_administrator():
-        flash('您没有权限处理此工单。', 'danger')
-        return redirect(url_for('tickets.detail', id=id))
-    
-    repair_record = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.id.desc()).first()
-    
-    old_status = ticket.status
-    ticket.status = TicketStatus.COMPLETED
-    ticket.completed_at = datetime.utcnow()
-    
-    if repair_record:
-        repair_record.end_time = datetime.utcnow()
-        repair_record.is_complete = True
-        if repair_record.start_time:
-            duration = (repair_record.end_time - repair_record.start_time).total_seconds() / 60
-            repair_record.duration = int(duration)
-            ticket.actual_time = ticket.actual_time or int(duration)
-    
-    db.session.commit()
-    
-    log_ticket(ticket.id, '完成维修',
-               from_status=old_status,
-               to_status=TicketStatus.COMPLETED,
-               remark=f'{current_user.name} 完成维修')
-    
-    flash('维修已完成，等待验收。', 'success')
-    return redirect(url_for('tickets.detail', id=id))
 
 
 def is_ticket_archived(ticket_id):
@@ -418,6 +122,319 @@ def create_archive(ticket, evaluation=None, is_manual=False, archived_by=None):
     return archive, None
 
 
+@tickets.route('/')
+@login_required
+def index():
+    page = request.args.get('page', 1, type=int)
+    status = request.args.get('status', '')
+    priority = request.args.get('priority', '')
+    
+    query = Ticket.query
+    
+    if status:
+        query = query.filter_by(status=status)
+    if priority:
+        query = query.filter_by(priority=priority)
+    
+    if current_user.role and current_user.role.name == '维修人员':
+        query = query.filter_by(assigned_to_id=current_user.id)
+    elif current_user.role and current_user.role.name == '业主':
+        query = query.filter_by(reporter_id=current_user.id)
+    
+    pagination = query.order_by(Ticket.created_at.desc()).paginate(
+        page=page, per_page=20, error_out=False
+    )
+    ticket_list = pagination.items
+    
+    return render_template('ticket/list.html',
+                         tickets=ticket_list,
+                         pagination=pagination,
+                         current_status=status,
+                         current_priority=priority,
+                         TicketStatus=TicketStatus,
+                         TicketPriority=TicketPriority)
+
+
+@tickets.route('/create', methods=['GET', 'POST'])
+@login_required
+def create():
+    form = TicketForm()
+    if form.validate_on_submit():
+        ticket = Ticket(
+            ticket_no=generate_ticket_no(),
+            title=form.title.data,
+            description=form.description.data,
+            fault_type=form.fault_type.data,
+            fault_location=form.fault_location.data,
+            contact_name=form.contact_name.data or current_user.name,
+            contact_phone=form.contact_phone.data or current_user.phone,
+            priority=form.priority.data,
+            status=TicketStatus.PENDING,
+            reporter_id=current_user.id,
+            reported_at=datetime.utcnow()
+        )
+        db.session.add(ticket)
+        db.session.flush()
+        
+        log_ticket(ticket.id, '故障上报', to_status=TicketStatus.PENDING, 
+                   remark=f'{current_user.name} 上报故障: {ticket.title}', commit=False)
+        
+        db.session.commit()
+        
+        flash('故障上报成功！工单号：' + ticket.ticket_no, 'success')
+        return redirect(url_for('tickets.detail', id=ticket.id))
+    
+    return render_template('ticket/create.html', form=form)
+
+
+@tickets.route('/<int:id>')
+@login_required
+def detail(id):
+    ticket = Ticket.query.get_or_404(id)
+    logs = TicketLog.query.filter_by(ticket_id=id).order_by(TicketLog.created_at.desc()).all()
+    repair_records = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.created_at.desc()).all()
+    material_usages = MaterialUsage.query.filter_by(ticket_id=id).order_by(MaterialUsage.created_at.desc()).all()
+    evaluations = Evaluation.query.filter_by(ticket_id=id).order_by(Evaluation.created_at.desc()).all()
+    
+    can_assign = current_user.can(Permission.ASSIGN_TICKET) or current_user.is_administrator()
+    can_execute = (current_user.id == ticket.assigned_to_id) or current_user.is_administrator()
+    can_evaluate = (current_user.id == ticket.reporter_id) and (ticket.status == TicketStatus.COMPLETED)
+    can_archive = (ticket.status in [TicketStatus.COMPLETED, TicketStatus.ACCEPTED, TicketStatus.CLOSED]) and \
+                  (can_assign or current_user.is_administrator())
+    
+    is_archived_val = is_ticket_archived(ticket.id)
+    can_manual_archive = can_archive and not is_archived_val
+    
+    return render_template('ticket/detail.html',
+                         ticket=ticket,
+                         logs=logs,
+                         repair_records=repair_records,
+                         material_usages=material_usages,
+                         evaluations=evaluations,
+                         can_assign=can_assign,
+                         can_execute=can_execute,
+                         can_evaluate=can_evaluate,
+                         can_manual_archive=can_manual_archive,
+                         is_archived=is_archived_val,
+                         TicketStatus=TicketStatus)
+
+
+@tickets.route('/<int:id>/assign', methods=['GET', 'POST'])
+@login_required
+def assign(id):
+    ticket = Ticket.query.get_or_404(id)
+    
+    if ticket.status not in [TicketStatus.PENDING, TicketStatus.DRAFT]:
+        flash('该工单状态不允许派单。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    form = TicketAssignForm()
+    if form.validate_on_submit():
+        old_status = ticket.status
+        ticket.assigned_to_id = form.assigned_to_id.data
+        ticket.estimated_time = form.estimated_time.data
+        ticket.estimated_cost = form.estimated_cost.data
+        ticket.status = TicketStatus.ASSIGNED
+        ticket.assigned_at = datetime.utcnow()
+        
+        db.session.flush()
+        
+        assigned_user = User.query.get(form.assigned_to_id.data)
+        log_ticket(ticket.id, '工单派单', 
+                   from_status=old_status,
+                   to_status=TicketStatus.ASSIGNED,
+                   remark=f'派单给: {assigned_user.name if assigned_user else "未知"}',
+                   commit=False)
+        
+        db.session.commit()
+        
+        flash('工单已派发。', 'success')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    return render_template('ticket/assign.html', form=form, ticket=ticket)
+
+
+@tickets.route('/<int:id>/start')
+@login_required
+def start(id):
+    ticket = Ticket.query.get_or_404(id)
+    
+    if ticket.status != TicketStatus.ASSIGNED:
+        flash('该工单状态不允许开始维修。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    if ticket.assigned_to_id != current_user.id and not current_user.is_administrator():
+        flash('您没有权限处理此工单。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    old_status = ticket.status
+    ticket.status = TicketStatus.IN_PROGRESS
+    ticket.started_at = datetime.utcnow()
+    
+    repair_record = RepairRecord(
+        ticket_id=ticket.id,
+        technician_id=current_user.id,
+        start_time=datetime.utcnow()
+    )
+    db.session.add(repair_record)
+    db.session.flush()
+    
+    log_ticket(ticket.id, '开始维修', 
+               from_status=old_status,
+               to_status=TicketStatus.IN_PROGRESS,
+               remark=f'{current_user.name} 开始维修',
+               commit=False)
+    
+    db.session.commit()
+    
+    flash('已开始维修。', 'success')
+    return redirect(url_for('tickets.detail', id=id))
+
+
+@tickets.route('/<int:id>/record', methods=['GET', 'POST'])
+@login_required
+def record(id):
+    ticket = Ticket.query.get_or_404(id)
+    
+    if ticket.status != TicketStatus.IN_PROGRESS:
+        flash('该工单不在维修中状态。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    repair_record = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.id.desc()).first()
+    
+    form = RepairRecordForm(obj=repair_record)
+    if form.validate_on_submit():
+        if not repair_record:
+            repair_record = RepairRecord(
+                ticket_id=ticket.id,
+                technician_id=current_user.id
+            )
+            db.session.add(repair_record)
+        
+        repair_record.fault_analysis = form.fault_analysis.data
+        repair_record.solution = form.solution.data
+        repair_record.repair_process = form.repair_process.data
+        
+        db.session.flush()
+        
+        log_ticket(ticket.id, '更新维修记录', remark=f'{current_user.name} 更新维修记录', commit=False)
+        db.session.commit()
+        
+        flash('维修记录已更新。', 'success')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    return render_template('ticket/record.html', form=form, ticket=ticket)
+
+
+@tickets.route('/<int:id>/material', methods=['GET', 'POST'])
+@login_required
+def material(id):
+    ticket = Ticket.query.get_or_404(id)
+    
+    if ticket.status not in [TicketStatus.IN_PROGRESS, TicketStatus.PENDING_MATERIAL]:
+        flash('该工单状态不允许领用耗材。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    form = MaterialUsageForm()
+    if form.validate_on_submit():
+        mat_obj = Material.query.get(form.material_id.data)
+        if not mat_obj:
+            flash('耗材不存在。', 'danger')
+            return redirect(url_for('tickets.material', id=id))
+        
+        if mat_obj.stock_quantity < form.quantity.data:
+            flash('库存不足。当前库存：' + str(mat_obj.stock_quantity), 'danger')
+            return redirect(url_for('tickets.material', id=id))
+        
+        total_price = form.quantity.data * mat_obj.unit_price
+        
+        usage = MaterialUsage(
+            ticket_id=ticket.id,
+            material_id=mat_obj.id,
+            quantity=form.quantity.data,
+            unit_price=mat_obj.unit_price,
+            total_price=total_price,
+            used_by_id=current_user.id,
+            remark=form.remark.data
+        )
+        db.session.add(usage)
+        
+        before_qty = mat_obj.stock_quantity
+        mat_obj.stock_quantity -= form.quantity.data
+        
+        inventory = InventoryRecord(
+            material_id=mat_obj.id,
+            type='出库',
+            quantity=form.quantity.data,
+            before_quantity=before_qty,
+            after_quantity=mat_obj.stock_quantity,
+            operator_id=current_user.id,
+            remark=form.remark.data or f'工单 {ticket.ticket_no} 领用',
+            reference_no=ticket.ticket_no
+        )
+        db.session.add(inventory)
+        
+        old_status = ticket.status
+        ticket.status = TicketStatus.IN_PROGRESS
+        
+        db.session.flush()
+        
+        log_ticket(ticket.id, '耗材领用',
+                   from_status=old_status,
+                   to_status=TicketStatus.IN_PROGRESS,
+                   remark=f'领用 {mat_obj.name} x {form.quantity.data}',
+                   commit=False)
+        
+        db.session.commit()
+        
+        flash('耗材领用成功。', 'success')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    usages = MaterialUsage.query.filter_by(ticket_id=id).order_by(MaterialUsage.created_at.desc()).all()
+    return render_template('ticket/material.html', form=form, ticket=ticket, usages=usages)
+
+
+@tickets.route('/<int:id>/complete')
+@login_required
+def complete(id):
+    ticket = Ticket.query.get_or_404(id)
+    
+    if ticket.status != TicketStatus.IN_PROGRESS:
+        flash('该工单状态不允许完成。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    if ticket.assigned_to_id != current_user.id and not current_user.is_administrator():
+        flash('您没有权限处理此工单。', 'danger')
+        return redirect(url_for('tickets.detail', id=id))
+    
+    repair_record = RepairRecord.query.filter_by(ticket_id=id).order_by(RepairRecord.id.desc()).first()
+    
+    old_status = ticket.status
+    ticket.status = TicketStatus.COMPLETED
+    ticket.completed_at = datetime.utcnow()
+    
+    if repair_record:
+        repair_record.end_time = datetime.utcnow()
+        repair_record.is_complete = True
+        if repair_record.start_time:
+            duration = (repair_record.end_time - repair_record.start_time).total_seconds() / 60
+            repair_record.duration = int(duration)
+            ticket.actual_time = ticket.actual_time or int(duration)
+    
+    db.session.flush()
+    
+    log_ticket(ticket.id, '完成维修',
+               from_status=old_status,
+               to_status=TicketStatus.COMPLETED,
+               remark=f'{current_user.name} 完成维修',
+               commit=False)
+    
+    db.session.commit()
+    
+    flash('维修已完成，等待验收。', 'success')
+    return redirect(url_for('tickets.detail', id=id))
+
+
 @tickets.route('/<int:id>/accept')
 @login_required
 def accept(id):
@@ -431,27 +448,31 @@ def accept(id):
     ticket.status = TicketStatus.ACCEPTED
     ticket.accepted_at = datetime.utcnow()
     
+    archive_created = False
+    archive_obj = None
     if not is_ticket_archived(ticket.id):
-        archive, error = create_archive(ticket, is_manual=False, archived_by=current_user.id)
-        if archive:
-            log_ticket(ticket.id, '验收通过并自动归档',
-                       from_status=old_status,
-                       to_status=TicketStatus.ACCEPTED,
-                       remark=f'{current_user.name} 验收通过，已自动生成档案 (档案号: {archive.archive_no})')
-        else:
-            log_ticket(ticket.id, '验收通过',
-                       from_status=old_status,
-                       to_status=TicketStatus.ACCEPTED,
-                       remark=f'{current_user.name} 验收通过，{error or "档案已存在"}')
+        archive_obj, error = create_archive(ticket, is_manual=False, archived_by=current_user.id)
+        if archive_obj:
+            archive_created = True
+    
+    db.session.flush()
+    
+    if archive_created and archive_obj:
+        log_ticket(ticket.id, '验收通过并自动归档',
+                   from_status=old_status,
+                   to_status=TicketStatus.ACCEPTED,
+                   remark=f'{current_user.name} 验收通过，已自动生成档案 (档案号: {archive_obj.archive_no})',
+                   commit=False)
     else:
         log_ticket(ticket.id, '验收通过',
                    from_status=old_status,
                    to_status=TicketStatus.ACCEPTED,
-                   remark=f'{current_user.name} 验收通过')
+                   remark=f'{current_user.name} 验收通过',
+                   commit=False)
     
     db.session.commit()
     
-    if not is_ticket_archived(ticket.id):
+    if archive_created:
         flash('验收通过，已自动生成维修档案。', 'success')
     else:
         flash('验收通过。', 'success')
@@ -492,23 +513,28 @@ def evaluate(id):
         ticket.closed_at = datetime.utcnow()
         
         archive_created = False
+        archive_obj = None
         if not is_ticket_archived(ticket.id):
-            archive, error = create_archive(ticket, evaluation, is_manual=False, archived_by=current_user.id)
-            if archive:
+            archive_obj, error = create_archive(ticket, evaluation, is_manual=False, archived_by=current_user.id)
+            if archive_obj:
                 archive_created = True
         
-        db.session.commit()
+        db.session.flush()
         
-        if archive_created:
+        if archive_created and archive_obj:
             log_ticket(ticket.id, '服务评价并自动归档',
                        from_status=old_status,
                        to_status=TicketStatus.CLOSED,
-                       remark=f'{current_user.name} 完成评价，已自动生成档案并关闭工单')
+                       remark=f'{current_user.name} 完成评价，已自动生成档案并关闭工单',
+                       commit=False)
         else:
             log_ticket(ticket.id, '服务评价',
                        from_status=old_status,
                        to_status=TicketStatus.CLOSED,
-                       remark=f'{current_user.name} 完成评价并关闭工单')
+                       remark=f'{current_user.name} 完成评价并关闭工单',
+                       commit=False)
+        
+        db.session.commit()
         
         if archive_created:
             flash('评价已提交，已自动生成维修档案，工单已关闭。', 'success')
@@ -532,13 +558,15 @@ def manual_archive(id):
         flash('该工单已存在档案记录。', 'warning')
         return redirect(url_for('tickets.detail', id=id))
     
-    archive, error = create_archive(ticket, is_manual=True, archived_by=current_user.id)
+    archive_obj, error = create_archive(ticket, is_manual=True, archived_by=current_user.id)
     
-    if archive:
-        db.session.commit()
+    if archive_obj:
+        db.session.flush()
         log_ticket(ticket.id, '手动归档',
-                   remark=f'{current_user.name} 手动创建档案 (档案号: {archive.archive_no})')
-        flash(f'手动归档成功！档案号：{archive.archive_no}', 'success')
+                   remark=f'{current_user.name} 手动创建档案 (档案号: {archive_obj.archive_no})',
+                   commit=False)
+        db.session.commit()
+        flash(f'手动归档成功！档案号：{archive_obj.archive_no}', 'success')
     else:
         flash(f'归档失败：{error or "未知错误"}', 'danger')
     
@@ -561,12 +589,14 @@ def cancel(id):
     
     old_status = ticket.status
     ticket.status = TicketStatus.CANCELLED
-    db.session.commit()
     
+    db.session.flush()
     log_ticket(ticket.id, '取消工单',
                from_status=old_status,
                to_status=TicketStatus.CANCELLED,
-               remark=f'{current_user.name} 取消工单')
+               remark=f'{current_user.name} 取消工单',
+               commit=False)
+    db.session.commit()
     
     flash('工单已取消。', 'success')
     return redirect(url_for('tickets.index'))
