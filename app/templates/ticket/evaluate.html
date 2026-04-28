@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}服务评价 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-star me-2"></i>服务评价</h1>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-info-circle me-2"></i>工单信息
+            </div>
+            <div class="card-body">
+                <h5 class="mb-2">{{ ticket.title }}</h5>
+                <div class="row">
+                    <div class="col-md-4">
+                        <small class="text-muted">工单号</small>
+                        <div>{{ ticket.ticket_no }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">维修人员</small>
+                        <div>{{ ticket.assigned_to.name if ticket.assigned_to else '-' }}</div>
+                    </div>
+                    <div class="col-md-4">
+                        <small class="text-muted">完成时间</small>
+                        <div>{{ ticket.completed_at.strftime('%Y-%m-%d %H:%M') if ticket.completed_at else '-' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-star me-2"></i>评价维修服务
+            </div>
+            <div class="card-body p-4">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        请根据实际情况对维修服务进行评价，您的评价将帮助我们提升服务质量。
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.response_speed.label(class="form-label") }}
+                            {{ form.response_speed(class="form-select") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.service_attitude.label(class="form-label") }}
+                            {{ form.service_attitude(class="form-select") }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            {{ form.repair_quality.label(class="form-label") }}
+                            {{ form.repair_quality(class="form-select") }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            {{ form.overall_rating.label(class="form-label") }}
+                            {{ form.overall_rating(class="form-select") }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.comment.label(class="form-label") }}
+                        {{ form.comment(class="form-control", rows=4, placeholder="请输入您的评价内容...") }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.suggestions.label(class="form-label") }}
+                        {{ form.suggestions(class="form-control", rows=3, placeholder="对我们的服务有什么建议？") }}
+                    </div>
+                    
+                    <div class="mb-4">
+                        <div class="form-check">
+                            {{ form.is_anonymous(class="form-check-input") }}
+                            {{ form.is_anonymous.label(class="form-check-label") }}
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle me-2"></i>提交评价
+                        </button>
+                        <a href="{{ url_for('tickets.detail', id=ticket.id) }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-2"></i>返回
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

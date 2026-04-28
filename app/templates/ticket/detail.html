@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}工单详情 - 物业工程维修系统{% endblock %}
+
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+    <h1><i class="bi bi-ticket-perforated me-2"></i>工单详情</h1>
+    <a href="{{ url_for('tickets.index') }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-2"></i>返回列表
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <i class="bi bi-info-circle me-2"></i>工单信息
+                    <code class="ms-2">{{ ticket.ticket_no }}</code>
+                </div>
+                <div>
+                    {% if ticket.status == TicketStatus.PENDING %}
+                    <span class="badge bg-warning status-badge">待处理</span>
+                    {% elif ticket.status == TicketStatus.ASSIGNED %}
+                    <span class="badge bg-info status-badge">已派单</span>
+                    {% elif ticket.status == TicketStatus.IN_PROGRESS %}
+                    <span class="badge bg-primary status-badge">处理中</span>
+                    {% elif ticket.status == TicketStatus.PENDING_MATERIAL %}
+                    <span class="badge bg-secondary status-badge">待耗材</span>
+                    {% elif ticket.status == TicketStatus.COMPLETED %}
+                    <span class="badge bg-success status-badge">已完成</span>
+                    {% elif ticket.status == TicketStatus.ACCEPTED %}
+                    <span class="badge bg-success status-badge">已验收</span>
+                    {% elif ticket.status == TicketStatus.CLOSED %}
+                    <span class="badge bg-secondary status-badge">已关闭</span>
+                    {% elif ticket.status == TicketStatus.CANCELLED %}
+                    <span class="badge bg-danger status-badge">已取消</span>
+                    {% endif %}
+                    
+                    {% if ticket.priority == '紧急' %}
+                    <span class="badge bg-danger ms-1">紧急</span>
+                    {% elif ticket.priority == '高' %}
+                    <span class="badge bg-warning ms-1">高</span>
+                    {% elif ticket.priority == '中' %}
+                    <span class="badge bg-primary ms-1">中</span>
+                    {% else %}
+                    <span class="badge bg-secondary ms-1">低</span>
+                    {% endif %}
+                    
+                    {% if is_archived %}
+                    <span class="badge bg-info ms-1"><i class="bi bi-archive"></i> 已归档</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body">
+                <h5 class="mb-3">{{ ticket.title }}</h5>
+                <p class="text-muted mb-4">{{ ticket.description }}</p>
+                
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">故障类型</label>
+                        <div>{{ ticket.fault_type or '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">故障位置</label>
+                        <div>{{ ticket.fault_location or '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">联系人</label>
+                        <div>{{ ticket.contact_name or '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">联系电话</label>
+                        <div>{{ ticket.contact_phone or '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">报告人</label>
+                        <div>{{ ticket.reporter.name if ticket.reporter else '-' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="text-muted small">指派给</label>
+                        <div>{{ ticket.assigned_to.name if ticket.assigned_to else '-' }}</div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="text-muted small">预计工时</label>
+                        <div>{{ ticket.estimated_time|string + ' 分钟' if ticket.estimated_time else '-' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="text-muted small">实际工时</label>
+                        <div>{{ ticket.actual_time|string + ' 分钟' if ticket.actual_time else '-' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="text-muted small">预计费用</label>
+                        <div>¥ {{ ticket.estimated_cost or '0.00' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="text-muted small">实际费用</label>
+                        <div>¥ {{ ticket.actual_cost or '0.00' }}</div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <small class="text-muted">上报时间</small>
+                        <div>{{ ticket.reported_at.strftime('%Y-%m-%d %H:%M') if ticket.reported_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <small class="text-muted">派单时间</small>
+                        <div>{{ ticket.assigned_at.strftime('%Y-%m-%d %H:%M') if ticket.assigned_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <small class="text-muted">完成时间</small>
+                        <div>{{ ticket.completed_at.strftime('%Y-%m-%d %H:%M') if ticket.completed_at else '-' }}</div>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <small class="text-muted">关闭时间</small>
+                        <div>{{ ticket.closed_at.strftime('%Y-%m-%d %H:%M') if ticket.closed_at else '-' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <i class="bi bi-clock-history me-2"></i>操作日志
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    {% for log in logs %}
+                    <div class="timeline-item">
+                        <div class="time">{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                        <div class="content">
+                            <strong>{{ log.action }}</strong>
+                            {% if log.operator_name %}
+                            <span class="text-muted ms-2">- {{ log.operator_name }}</span>
+                            {% endif %}
+                            {% if log.from_status or log.to_status %}
+                            <div class="text-muted small mt-1">
+                                {% if log.from_status %}{{ log.from_status }}{% endif %}
+                                {% if log.from_status and log.to_status %} → {% endif %}
+                                {% if log.to_status %}{{ log.to_status }}{% endif %}
+                            </div>
+                            {% endif %}
+                            {% if log.remark %}
+                            <div class="text-muted small mt-1">{{ log.remark }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center">暂无操作日志</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-tools me-2"></i>操作
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if ticket.status == TicketStatus.PENDING and can_assign %}
+                    <a href="{{ url_for('tickets.assign', id=ticket.id) }}" class="btn btn-primary">
+                        <i class="bi bi-person-check me-2"></i>派单
+                    </a>
+                    {% endif %}
+                    
+                    {% if ticket.status == TicketStatus.ASSIGNED and can_execute %}
+                    <a href="{{ url_for('tickets.start', id=ticket.id) }}" class="btn btn-primary">
+                        <i class="bi bi-play-circle me-2"></i>开始维修
+                    </a>
+                    {% endif %}
+                    
+                    {% if ticket.status == TicketStatus.IN_PROGRESS and can_execute %}
+                    <a href="{{ url_for('tickets.record', id=ticket.id) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-pencil-square me-2"></i>填写维修记录
+                    </a>
+                    <a href="{{ url_for('tickets.material', id=ticket.id) }}" class="btn btn-outline-primary">
+                        <i class="bi bi-box-seam me-2"></i>耗材领用
+                    </a>
+                    <a href="{{ url_for('tickets.complete', id=ticket.id) }}" class="btn btn-success"
+                       onclick="return confirm('确定完成维修吗？')">
+                        <i class="bi bi-check-circle me-2"></i>完成维修
+                    </a>
+                    {% endif %}
+                    
+                    {% if ticket.status == TicketStatus.COMPLETED %}
+                    {% if can_evaluate %}
+                    <a href="{{ url_for('tickets.evaluate', id=ticket.id) }}" class="btn btn-primary">
+                        <i class="bi bi-star me-2"></i>服务评价
+                    </a>
+                    {% endif %}
+                    {% if can_assign or current_user.is_administrator() %}
+                    <a href="{{ url_for('tickets.accept', id=ticket.id) }}" class="btn btn-success">
+                        <i class="bi bi-check2-square me-2"></i>验收通过
+                    </a>
+                    {% endif %}
+                    {% endif %}
+                    
+                    {% if ticket.status in [TicketStatus.DRAFT, TicketStatus.PENDING] %}
+                    <a href="{{ url_for('tickets.cancel', id=ticket.id) }}" class="btn btn-outline-danger"
+                       onclick="return confirm('确定取消该工单吗？')">
+                        <i class="bi bi-x-circle me-2"></i>取消工单
+                    </a>
+                    {% endif %}
+                    
+                    {% if can_manual_archive %}
+                    <form action="{{ url_for('tickets.manual_archive', id=ticket.id) }}" method="post"
+                          onsubmit="return confirm('确定要手动创建维修档案吗？')">
+                        <button type="submit" class="btn btn-info w-100">
+                            <i class="bi bi-archive me-2"></i>手动归档
+                        </button>
+                    </form>
+                    {% endif %}
+                    
+                    {% if is_archived %}
+                    <div class="alert alert-info mb-0">
+                        <i class="bi bi-archive me-1"></i>该工单已生成维修档案
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        {% if repair_records %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-file-text me-2"></i>维修记录
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for record in repair_records %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted">{{ record.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                            {% if record.is_complete %}
+                            <span class="badge bg-success">已完成</span>
+                            {% endif %}
+                        </div>
+                        {% if record.fault_analysis %}
+                        <div class="mt-2">
+                            <strong>故障分析：</strong>{{ record.fault_analysis }}
+                        </div>
+                        {% endif %}
+                        {% if record.solution %}
+                        <div class="mt-1">
+                            <strong>解决方案：</strong>{{ record.solution }}
+                        </div>
+                        {% endif %}
+                        {% if record.repair_process %}
+                        <div class="mt-1">
+                            <strong>维修过程：</strong>{{ record.repair_process }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if material_usages %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-box-seam me-2"></i>耗材领用
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>耗材</th>
+                            <th>数量</th>
+                            <th>金额</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for usage in material_usages %}
+                        <tr>
+                            <td>{{ usage.material.name if usage.material else '-' }}</td>
+                            <td>{{ usage.quantity }}</td>
+                            <td>¥ {{ usage.total_price or '0.00' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+        
+        {% if evaluations %}
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-star me-2"></i>服务评价
+            </div>
+            <div class="card-body">
+                {% for eval in evaluations %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <small class="text-muted">{{ eval.created_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                        <span class="text-warning">
+                            {% for i in range(eval.overall_rating) %}
+                            <i class="bi bi-star-fill"></i>
+                            {% endfor %}
+                            {% for i in range(5 - eval.overall_rating) %}
+                            <i class="bi bi-star"></i>
+                            {% endfor %}
+                        </span>
+                    </div>
+                    {% if eval.comment %}
+                    <p class="mb-0">{{ eval.comment }}</p>
+                    {% endif %}
+                    {% if eval.suggestions %}
+                    <p class="text-muted small mb-0">建议：{{ eval.suggestions }}</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
